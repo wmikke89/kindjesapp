@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Spelen met Moppie</title>
+<meta name="claude:search" content="Nederlandse leerspelletjes voor peuters en kleuters van 1 tot 5 jaar, in de stijl van Bimi Boo. Kinderen slepen vormen en auto's, bouwen een toren, puzzelen, doen memory, prikken ballonnen, tellen, zoeken dieren en tekenen, en sparen stickers. Vrolijke getekende wereld met het oranje figuurtje Moppie, grote knoppen en een voorleesstem.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Tien leerspelletjes voor peuters en kleuters. Zonder reclame, ook zonder internet.">
+<meta name="theme-color" content="#7fd3fb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moppie">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<main id="home">
+  <svg id="world" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="air" x2="0" y2="1"><stop stop-color="#5cc3f8"/><stop offset="1" stop-color="#d4f3ff"/></linearGradient></defs>
+    <path fill="url(#air)" d="M0 0h1200v800H0z"/>
+    <circle cx="880" cy="150" r="120" fill="#fff3a8" opacity=".5"/><circle cx="880" cy="150" r="78" fill="#ffd93b"/>
+    <g fill="#fff"><path d="M120 210a40 40 0 0 1 60-50 60 60 0 0 1 112 10 38 38 0 0 1 20 74H150a34 34 0 0 1-30-34z"/><path d="M930 270a30 30 0 0 1 44-38 46 46 0 0 1 86 8 29 29 0 0 1 14 56H954a26 26 0 0 1-24-26z" opacity=".9"/></g>
+    <path fill="#bfe8a0" d="M0 430q180-130 380-40t420-40 400 30v420H0z"/>
+    <path fill="#8fd46a" d="M0 540q260-150 560-40t640-60v360H0z"/>
+    <path fill="#63bb4c" d="M0 680q320-110 640-30t560-40v190H0z"/>
+    <g fill="#4c9e3b"><circle cx="330" cy="430" r="34"/><circle cx="366" cy="446" r="26"/><circle cx="870" cy="440" r="38"/><circle cx="832" cy="456" r="26"/></g>
+    <g fill="#fff"><circle cx="400" cy="730" r="9"/><circle cx="520" cy="760" r="8"/><circle cx="700" cy="720" r="9"/><circle cx="820" cy="764" r="8"/></g>
+  </svg>
+  <div class="top">
+    <a class="pill" href="#stickers"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4l14 28 31 5-22 22 5 31-28-15-28 15 5-31L5 37l31-5z" fill="#9350e0"/></svg><span>Stickers: <span id="stickercount">0</span></span></a>
+    <button class="round" id="openparents" type="button" aria-label="Voor ouders" data-icon="parent"></button>
+  </div>
+  <div class="hero">
+    <button id="hello" type="button" aria-label="Zeg hoi tegen Moppie" data-moppie></button>
+    <h1>Spelen met Moppie</h1>
+  </div>
+  <ul id="tiles"></ul>
+</main>
+
+<main id="game" hidden>
+  <div class="bar">
+    <a class="round" href="#" aria-label="Terug naar het begin" data-icon="home"></a>
+    <div><h2 id="ask" aria-live="polite"></h2><div id="dots" aria-hidden="true"></div></div>
+    <button class="round" id="repeat" type="button" aria-label="Zeg het nog eens" data-icon="speaker"></button>
+  </div>
+  <div id="stage"></div>
+  <div id="cheer" hidden><b></b><div data-moppie></div></div>
+  <div id="party" hidden>
+    <div class="prizes"><div data-moppie></div><div id="prize"></div></div>
+    <h2 id="prizetext"></h2>
+    <div class="go"><button class="round" id="again" type="button" aria-label="Nog een keer" data-icon="again"></button><a class="round" href="#" aria-label="Terug naar het begin" data-icon="home"></a></div>
+  </div>
+</main>
+
+<main id="stickers" hidden>
+  <header><a class="round" href="#" aria-label="Terug naar het begin" data-icon="home"></a><h2>Mijn stickers</h2><span id="tally"></span></header>
+  <ul id="book"></ul>
+</main>
+
+<div id="confetti" aria-hidden="true"></div>
+
+<dialog id="parents" aria-labelledby="parentstitle">
+  <header><h2 id="parentstitle">Voor ouders</h2><button class="round" id="closeparents" type="button" aria-label="Sluiten" data-icon="close"></button></header>
+  <div id="gate"><p>Los de som op om verder te gaan.</p><p id="sum"></p><div id="answers"></div></div>
+  <div id="settings" hidden>
+    <fieldset><legend>Niveau</legend><div class="levels">
+      <label><input type="radio" name="level" id="level-1" value="1"><b>1 tot 3 jaar</b>2 of 3 dingen, tellen tot 5</label>
+      <label><input type="radio" name="level" id="level-2" value="2"><b>3 tot 5 jaar</b>Meer stukjes, tellen tot 10</label>
+    </div></fieldset>
+    <label class="switch">Geluidjes<input type="checkbox" id="set-sound"></label>
+    <label class="switch">Voorleesstem<input type="checkbox" id="set-voice"></label>
+    <button id="reset" type="button">Stickers wissen</button>
+    <small>Geen reclame, geen aankopen. Stickers en instellingen blijven op dit apparaat.</small>
+  </div>
+</dialog>
+
+<script src="js/settings.js"></script>
+<script src="js/art.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/games.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
