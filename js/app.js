@@ -1,15 +1,14 @@
-// Navigatie, voortgang, stickers en de ouderpagina.
+// Navigatie, profielen, stickers, speeltijd en de ouderpagina.
 const $ = s => document.querySelector(s);
-const ROUNDS = 5;
 const STICKERS = [
   ...Object.keys(ANIMALS).map(a => ['dier-' + a, animal(a)]),
-  ...Object.keys(SHAPES).map((s, i) => ['vorm-' + s, shape(s, Object.values(COLORS)[i])]),
+  ...Object.keys(SHAPES).map((s, i) => ['vorm-' + s, shape(s, Object.values(COLORS)[i % 6])]),
   ['auto', car(COLORS.rood)], ['appel', THINGS.appel[2]], ['vis', THINGS.vis[2]], ['bloem', THINGS.bloem[2]],
+  ['trein', loco()], ['vlinder', butterfly('#ff6fae')], ['ballon', balloon('#ef4444')],
 ];
 
-const save = () => { try { localStorage.setItem('moppie', JSON.stringify(settings)); } catch { /* privémodus */ } };
-
 let game = null; // het spel dat nu loopt
+let chosen = settings.kids.length < 2; // is er al gekozen wie er speelt?
 
 function confetti(el, n, color) {
   const box = $('#confetti'), r = el.getBoundingClientRect(), all = Object.values(COLORS);
@@ -31,8 +30,9 @@ function leave() {
 }
 
 function startGame(def) {
+  const rounds = def.rounds || 5;
   const g = game = {
-    big: settings.level === 2, seed: rnd(30), timers: [], onLeave: null, stage: null, question: '',
+    level: kid.level, big: kid.level > 1, free: def.free, seed: rnd(30), timers: [], onLeave: null, stage: null, question: '',
     later(fn, ms) { g.timers.push(setTimeout(fn, ms)); },
     ask(q) { g.question = q; $('#ask').textContent = q; sound.say(q); },
     confetti,
@@ -44,102 +44,214 @@ function startGame(def) {
         $('#cheer b').textContent = praise;
         $('#cheer').hidden = false;
         sound.win(); confetti($('#cheer'), 24);
-        if (!spoken) sound.say(praise);
-      }, spoken ? 900 : 500);
-      g.later(() => { $('#cheer').hidden = true; n + 1 < ROUNDS ? play(n + 1) : party(def); }, spoken ? 2700 : 2300);
+        if (!spoken) sound.say(kid.name && Math.random() < .4 ? `${praise.replace('!', '')}, ${kid.name}!` : praise);
+      }, spoken ? 1300 : 500);
+      g.later(() => { $('#cheer').hidden = true; n + 1 < rounds ? play(n + 1) : party(def, rounds); }, spoken ? 3000 : 2300);
     },
   };
   let n = 0;
   const play = i => {
     n = i; g.done = false;
-    $('#dots').innerHTML = def.free ? '' : [...Array(ROUNDS)].map((_, k) => `<i class="${k < i ? 'on' : k === i ? 'now' : ''}"></i>`).join('');
+    $('#dots').innerHTML = def.free ? '' : [...Array(rounds)].map((_, k) => `<i class="${k < i ? 'on' : k === i ? 'now' : ''}"></i>`).join('');
     $('#stage').innerHTML = '';
     g.stage = document.createElement('div');
     g.stage.className = 'stage';
     $('#stage').append(g.stage);
     def.round(g, i);
+    checkTime(true);
   };
   $('#game').style.setProperty('--bg', def.bg);
+  $('#game').classList.toggle('night', !!def.night);
   play(0);
 }
 
-function party(def) {
-  const fresh = STICKERS.filter(([id]) => !settings.stickers.includes(id));
+function party(def, rounds) {
+  const fresh = STICKERS.filter(([id]) => !kid.stickers.includes(id));
   const [id, art] = (fresh.length ? fresh : STICKERS)[rnd(fresh.length || STICKERS.length)];
-  if (fresh.length) { settings.stickers.push(id); save(); }
-  $('#dots').innerHTML = '<i class="on"></i>'.repeat(ROUNDS);
+  if (fresh.length) kid.stickers.push(id);
+  kid.wins++;
+  const gift = WEAR.find(w => w.need === kid.wins);
+  save();
+  $('#game').style.setProperty('--bg', def.bg);
+  $('#game').classList.toggle('night', !!def.night);
+  $('#dots').innerHTML = '<i class="on"></i>'.repeat(rounds);
   $('#prize').innerHTML = art;
   $('#prizetext').textContent = fresh.length ? 'Je krijgt een sticker!' : 'Je hebt alle stickers!';
+  $('#gift').hidden = !gift;
+  if (gift) { $('#giftart').innerHTML = svg((gift.back || '') + gift.art, gift.id === 'cape' ? '-10 100 220 130' : WEARBOX[gift.slot]); $('#gifttext').textContent = `En ${gift.name} voor Moppie!`; }
   $('#party').hidden = false;
   $('#again').onclick = () => { leave(); startGame(def); };
   $('#again').focus({ preventScroll: true });
-  sound.party(); sound.say('Hoera! ' + $('#prizetext').textContent);
+  sound.party(); sound.say(`Hoera! ${$('#prizetext').textContent} ${gift ? $('#gifttext').textContent : ''}`);
   confetti($('#prize'), 40);
+  checkTime(true);
+}
+
+/* Tekenen van de schermen */
+const drawMoppies = () => { for (const el of document.querySelectorAll('[data-moppie]')) el.innerHTML = moppie({ wear: kid.wear, asleep: el.dataset.moppie === 'asleep' }); };
+
+function drawHome() {
+  const s = season();
+  $('#home').dataset.season = s;
+  $('#title').textContent = kid.name ? `Hoi ${kid.name}!` : 'Spelen met Moppie';
+  $('#stickercount').textContent = kid.stickers.length;
+  $('#who').innerHTML = animal(kid.face);
+  $('#who').ariaLabel = 'Wie speelt er? Nu: ' + (kid.name || 'speler');
+  $('#who').hidden = settings.kids.length < 2;
+  $('#tiles').innerHTML = [feastGame(), ...GAMES].map(g => `<li><a href="#${g.id}" class="${g.night ? 'night' : ''}" style="--bg:${g.bg}">${g.art()}<span>${g.name}</span></a></li>`).join('');
+  const put = (art, list) => list.map(([x, y, z]) => `<svg x="${x}" y="${y}" width="${z}" height="${z}" viewBox="0 0 100 100">${art.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
+  const air = [[60, 90, 44], [400, 30, 40], [240, 200, 36], [700, 40, 38], [1060, 110, 46], [450, 250, 34], [1130, 330, 38], [30, 340, 38]], land = [[60, 600, 60], [250, 700, 54], [610, 690, 60], [930, 620, 54], [1090, 700, 60]];
+  $('#deco').innerHTML = {
+    nieuwjaar: () => burst('#ffcb1f', 200, 150, 90) + burst('#ff6fae', 560, 110, 70) + burst('#5cd6ff', 1040, 240, 80) + burst('#8df28a', 420, 330, 50),
+    kerst: () => put(flake, air) + put(FEAST.kerst.art(), [[40, 480, 170], [1010, 500, 180]]),
+    winter: () => put(flake, air),
+    sint: () => put(nut, [...land, [420, 610, 50], [760, 700, 50]]),
+    pasen: () => put(egg('#ff6fae'), land.slice(0, 2)) + put(egg('#2f7df6'), land.slice(2, 4)) + put(egg('#ff8a1f'), land.slice(4)),
+    lente: () => put(THINGS.bloem[2], land) + put(butterfly('#ff8a1f'), [[700, 50, 60], [1060, 330, 54]]),
+    zomer: () => put(THINGS.bloem[2], land.slice(1, 4)),
+    herfst: () => put(leaf('#ef6a2a'), air.slice(0, 5)) + put(leaf('#c4412a'), land),
+  }[s]();
 }
 
 function drawStickers() {
-  const have = new Set(settings.stickers);
-  $('#tally').textContent = `${have.size}/${STICKERS.length}`;
+  const have = new Set(kid.stickers);
+  $('#tally').textContent = `${STICKERS.filter(([id]) => have.has(id)).length}/${STICKERS.length}`;
   $('#book').innerHTML = STICKERS.map(([id, art]) => `<li class="${have.has(id) ? 'got' : ''}">${art}</li>`).join('');
-  $('#stickercount').textContent = have.size;
 }
 
-function route() {
-  const id = location.hash.slice(1), def = GAMES.find(g => g.id === id);
-  leave();
-  const view = def ? 'game' : id === 'stickers' ? 'stickers' : 'home';
-  for (const v of ['home', 'game', 'stickers']) $('#' + v).hidden = v !== view;
-  drawStickers();
+function drawKids() {
+  $('#kidlist').replaceChildren(...settings.kids.map(k => {
+    const b = button('kid', animal(k.face) + '<b></b>', k.name || 'Speler');
+    b.lastChild.textContent = k.name || 'Speler';
+    b.addEventListener('click', () => {
+      kid = k; chosen = true; save(); drawMoppies();
+      sound.good(); sound.say(k.name ? `Hoi ${k.name}! Wat gaan we doen?` : 'Hoi! Wat gaan we doen?');
+      if (location.hash.length > 1) location.hash = ''; else route(true);
+    });
+    return b;
+  }));
+}
+
+function route(quiet) {
+  const id = location.hash.slice(1), def = id === 'feest' ? feastGame() : GAMES.find(g => g.id === id);
+  if (quiet !== true || def) leave();
+  const view = !chosen || id === 'wie' ? 'wie' : def ? 'game' : id === 'stickers' ? 'stickers' : 'home';
+  for (const v of ['home', 'game', 'stickers', 'wie']) $('#' + v).hidden = v !== view;
+  if (view === 'home') drawHome();
+  if (view === 'stickers') drawStickers();
+  if (view === 'wie') { drawKids(); if (id === 'wie') sound.say('Wie gaat er spelen?'); }
   scrollTo(0, 0);
-  if (def) startGame(def);
+  if (view === 'game') startGame(def);
+  checkTime(true);
 }
 
-// Ouders: eerst een som, dan de instellingen.
-function openGate() {
+/* Speeltijd: per kind, per dag. Moppie valt in slaap als de tijd om is. */
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const played = () => { if (kid.play.day !== today()) kid.play = { day: today(), sec: 0 }; return kid.play.sec; };
+function checkTime(between) {
+  const over = settings.limit ? played() - settings.limit * 60 : -1;
+  // Laat een ronde nog even afmaken (hooguit anderhalve minuut).
+  const busy = game && !game.free && !between && $('#party').hidden && over < 90;
+  const sleep = over >= 0 && !busy && $('#wie').hidden;
+  if (sleep && $('#sleep').hidden) { $('#sleep').hidden = false; sound.say('Moppie is moe en gaat slapen. Tot de volgende keer!'); }
+  if (over < 0 || !$('#wie').hidden) $('#sleep').hidden = true;
+}
+setInterval(() => {
+  if (document.hidden || !$('#wie').hidden || !$('#sleep').hidden || $('#parents').open) return;
+  played(); kid.play.sec++;
+  if (kid.play.sec % 5 === 0) save();
+  if (!settings.limit) return;
+  if (kid.play.sec === settings.limit * 60 - 60) {
+    $('#soon').hidden = false; sound.say('Nog één minuutje, dan gaat Moppie slapen.');
+    setTimeout(() => { $('#soon').hidden = true; }, 6000);
+  }
+  checkTime();
+}, 1000);
+
+/* Ouders: eerst een som, dan de instellingen (of de keuzes bij het slapen). */
+const panel = id => { for (const p of ['gate', 'settings', 'timeup']) $('#' + p).hidden = p !== id; };
+function openGate(then) {
   const a = 3 + rnd(6), b = 6 + rnd(4), right = a * b;
   $('#sum').textContent = `Hoeveel is ${a} × ${b}?`;
   $('#answers').replaceChildren(...shuffle([right, right + a, right - b, right + 1]).map(v => {
     const x = button('', String(v), String(v));
-    x.addEventListener('click', () => { if (v === right) { $('#gate').hidden = true; $('#settings').hidden = false; } else openGate(); });
+    x.addEventListener('click', () => { if (v !== right) return openGate(then); if (then === 'settings') openSettings(); else panel(then); });
     return x;
   }));
-  $('#gate').hidden = false; $('#settings').hidden = true;
+  panel('gate');
   if (!$('#parents').open) $('#parents').showModal();
 }
 
-$('#tiles').innerHTML = GAMES.map(g => `<li><a href="#${g.id}" style="--bg:${g.bg}">${g.art()}<span>${g.name}</span></a></li>`).join('');
-for (const el of document.querySelectorAll('[data-moppie]')) el.innerHTML = moppie();
-for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
-
-$('#repeat').addEventListener('click', () => game && sound.say(game.question));
-$('#hello').addEventListener('click', e => {
-  sound.good(); sound.say('Hoi! Ik ben Moppie. Kom je spelen?');
-  e.currentTarget.classList.remove('jump'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('jump');
+let edit = kid; // het kind dat in de instellingen open staat
+function openSettings() { edit = kid; panel('settings'); drawEditor(); }
+function drawEditor() {
+  sure = '';
+  $('#kidtabs').replaceChildren(...settings.kids.map(k => {
+    const b = button('kidtab', animal(k.face) + '<span></span>', k.name || 'Speler');
+    b.lastChild.textContent = k.name || 'Speler'; b.ariaPressed = k === edit;
+    b.addEventListener('click', () => { edit = k; drawEditor(); });
+    return b;
+  }));
+  if (settings.kids.length < 6) {
+    const add = button('kidtab', '<i>+</i><span>Nieuw kind</span>', 'Kind toevoegen');
+    add.addEventListener('click', () => {
+      edit = newKid({ face: Object.keys(ANIMALS).find(a => !settings.kids.some(k => k.face === a)) });
+      settings.kids.push(edit); save(); drawEditor(); $('#kidname').focus();
+    });
+    $('#kidtabs').append(add);
+  }
+  $('#kidname').value = edit.name;
+  $('#faces').replaceChildren(...Object.keys(ANIMALS).map(a => {
+    const b = button('face', animal(a), ANIMALS[a].name); b.ariaPressed = a === edit.face;
+    b.addEventListener('click', () => { edit.face = a; save(); drawEditor(); });
+    return b;
+  }));
+  for (const r of document.querySelectorAll('[name=level]')) r.checked = +r.value === edit.level;
+  $('#reset').textContent = 'Stickers en kleren wissen';
+  $('#remove').textContent = 'Kind verwijderen';
+  $('#remove').hidden = settings.kids.length < 2;
+}
+$('#kidname').addEventListener('input', e => { edit.name = e.target.value.trim(); save(); const t = $('#kidtabs [aria-pressed=true] span'); t.textContent = edit.name || 'Speler'; });
+$('#kidname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+for (const r of document.querySelectorAll('[name=level]')) r.addEventListener('change', () => { edit.level = +r.value; save(); });
+let sure = '';
+const twice = (id, act) => $(id).addEventListener('click', () => { if (sure === id) { act(); save(); drawEditor(); } else { drawEditor(); sure = id; $(id).textContent = 'Zeker weten? Tik nog eens'; } });
+twice('#reset', () => Object.assign(edit, { stickers: [], wins: 0, wear: {}, scenes: {} }));
+twice('#remove', () => {
+  settings.kids = settings.kids.filter(k => k !== edit);
+  if (kid === edit) kid = settings.kids[0];
+  edit = kid;
 });
-$('#openparents').addEventListener('click', openGate);
-$('#closeparents').addEventListener('click', () => $('#parents').close());
 for (const k of ['sound', 'voice']) {
   $('#set-' + k).checked = settings[k];
   $('#set-' + k).addEventListener('change', e => { settings[k] = e.target.checked; save(); if (!settings.voice) sound.hush(); });
 }
-for (const r of document.querySelectorAll('[name=level]')) {
-  r.checked = +r.value === settings.level;
-  r.addEventListener('change', () => { settings.level = +r.value; save(); });
-}
-let sure = false;
-$('#reset').addEventListener('click', e => {
-  if (sure) { settings.stickers = []; save(); drawStickers(); }
-  e.currentTarget.textContent = sure ? 'Stickers gewist' : 'Zeker weten? Tik nog eens';
-  sure = !sure;
-});
-$('#parents').addEventListener('close', () => { sure = false; $('#reset').textContent = 'Stickers wissen'; });
+$('#set-limit').value = settings.limit;
+$('#set-limit').addEventListener('change', e => { settings.limit = +e.target.value; save(); });
+$('#set-season').value = settings.season;
+$('#set-season').addEventListener('change', e => { settings.season = e.target.value; save(); });
+$('#openparents').addEventListener('click', () => openGate('settings'));
+$('#wake').addEventListener('click', () => openGate('timeup'));
+$('#closeparents').addEventListener('click', () => $('#parents').close());
+$('#parents').addEventListener('close', () => { drawMoppies(); if (!game) route(true); else checkTime(); });
+$('#five').addEventListener('click', () => { kid.play.sec = settings.limit * 60 - 300; save(); $('#parents').close(); });
+$('#restart').addEventListener('click', () => { kid.play.sec = 0; save(); $('#parents').close(); });
+$('#other').addEventListener('click', () => { chosen = false; location.hash = 'wie'; $('#parents').close(); });
+$('#tosettings').addEventListener('click', openSettings);
 
+for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
+$('#repeat').addEventListener('click', () => game && sound.say(game.question));
+$('#hello').addEventListener('click', e => {
+  sound.good(); sound.say(`Hoi${kid.name ? ' ' + kid.name : ''}! Ik ben Moppie. Kom je spelen?`);
+  e.currentTarget.classList.remove('jump'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('jump');
+});
 document.addEventListener('contextmenu', e => { if (e.target.closest('#game')) e.preventDefault(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) sound.hush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.hush(); save(); } else checkTime(); });
 addEventListener('hashchange', route);
+drawMoppies();
 route();
 
 // Offline spelen. Lukt niet in elke omgeving; de app werkt ook zonder.
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
-  navigator.serviceWorker?.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }

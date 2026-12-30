@@ -1,4 +1,4 @@
-// De spelletjes. Elk spel heeft round(g, n): bouw ronde n (0-4) in g.stage en roep g.win() aan als hij af is.
+// De spelletjes (de rest staat in more.js). Elk spel heeft round(g, n): bouw ronde n (vanaf 0) in g.stage en roep g.win() aan als hij af is.
 const rnd = n => Math.floor(Math.random() * n);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = (list, n) => shuffle(list).slice(0, n);
@@ -12,16 +12,20 @@ const row = (cls, items) => { const d = document.createElement('div'); d.classNa
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 
 // Slepen: elk stuk hoort bij het doel met dezelfde key.
+// Een doel met data-any neemt alles aan en raakt niet vol. Stukken die nergens horen mogen blijven liggen.
 // Tikken op een stuk en daarna op een doel werkt ook (en zo ook het toetsenbord).
 function dragGame(g, pieces, targets, onPlace) {
-  let chosen = null, left = pieces.length;
+  const any = targets.some(t => t.dataset.any);
+  let chosen = null, left = any ? pieces.length : targets.length;
   const choose = p => { chosen?.classList.remove('chosen'); chosen = p; p?.classList.add('chosen'); };
 
   const drop = (p, t) => {
-    if (t.dataset.full || t.dataset.key !== p.dataset.key) { sound.oops(); shake(p); return; }
-    t.dataset.full = 1;
-    t.classList.add('full');
-    t.insertAdjacentHTML('beforeend', `<span class="placed">${p.innerHTML}</span>`);
+    if (t.dataset.full || !t.dataset.any && t.dataset.key !== p.dataset.key) { sound.oops(); shake(p); return; }
+    if (!t.dataset.any) {
+      t.dataset.full = 1;
+      t.classList.add('full');
+      t.insertAdjacentHTML('beforeend', `<span class="placed">${p.innerHTML}</span>`);
+    }
     p.style.visibility = 'hidden';
     p.disabled = true;
     if (chosen === p) choose(null);
@@ -84,6 +88,38 @@ function matchGame(g, items, onPlace) {
   g.stage.append(row('row', targets), row('row', pieces));
   dragGame(g, pieces, targets, onPlace);
 }
+// Dingen die langskomen (omhoog of omlaag) en die je moet aantikken.
+function catchGame(g, goal, dots, next, countAloud, down) {
+  g.stage.classList.add('sky');
+  const count = document.createElement('div');
+  count.className = 'count';
+  count.innerHTML = `<i style="--c:${dots}"></i>`.repeat(goal);
+  g.stage.append(count);
+  let hits = 0, lane = 0;
+  const spawn = () => {
+    if (hits >= goal) return;
+    g.later(spawn, 850);
+    if (g.stage.querySelectorAll('.balloon').length > 9) return;
+    const t = next(), b = button('balloon' + (down ? ' fall' : ''), t.art, t.label);
+    b.dataset.ok = +t.ok;
+    lane = (lane + 1 + rnd(3)) % 5;
+    b.style.setProperty('--x', lane / 4);
+    b.style.setProperty('--t', 7 + rnd(4) + 's');
+    b.style.setProperty('--tall', t.tall || 1);
+    b.addEventListener('animationend', e => { if (e.target === b) b.remove(); });
+    const hit = () => {
+      if (b.disabled || hits >= goal) return;
+      if (!t.ok) { sound.oops(); shake(b.firstChild); return; }
+      b.disabled = true; sound.pop(); g.confetti(b, 8, t.color); b.remove();
+      count.children[hits++].className = 'on';
+      if (hits === goal) g.win(); else if (countAloud) sound.say(String(hits));
+    };
+    b.addEventListener('pointerdown', hit);
+    b.addEventListener('click', hit);
+    g.stage.append(b);
+  };
+  spawn();
+}
 const amount = (g, n) => g.big ? (n < 2 ? 3 : 4) : (n < 2 ? 2 : 3);
 
 const GAMES = [
@@ -111,9 +147,11 @@ const GAMES = [
     id: 'schaduw', name: 'Schaduw', bg: '#b9a2f5', art: () => animal('konijn'),
     round(g, n) {
       g.ask('Welke schaduw hoort erbij?');
-      matchGame(g, pick(Object.keys(ANIMALS), amount(g, n)).map(a => ({
-        key: a, label: ANIMALS[a].name, piece: animal(a), target: `<span class="shadow">${animal(a)}</span>`,
-      })), k => sound.say(capital(ANIMALS[k].name) + '!'));
+      const all = Object.fromEntries([...Object.keys(ANIMALS).map(a => [a, [ANIMALS[a].name, animal(a)]]),
+        ...['appel', 'vis', 'bloem', 'auto'].map(t => [t, ['de ' + t, THINGS[t][2]]])]);
+      matchGame(g, pick(Object.keys(all), amount(g, n)).map(a => ({
+        key: a, label: all[a][0], piece: all[a][1], target: `<span class="shadow">${all[a][1]}</span>`,
+      })), k => sound.say(capital(all[k][0]) + '!'));
     },
   },
   {
@@ -136,8 +174,8 @@ const GAMES = [
     id: 'puzzel', name: 'Puzzel', bg: '#7fdcc0',
     art: () => svg('<path d="M10 24q0-8 8-8h20q-6-14 8-14t8 14h20q8 0 8 8v18q16-6 16 8t-16 8v24q0 8-8 8H18q-8 0-8-8z" fill="#ff8a1f"/>' + eyes(48, 12, 5.5).replace(/cx="([\d.]+)"/g, (_, x) => `cx="${x - 4}"`) + smile(46, 60)),
     round(g, n) {
-      const k = g.big && n > 1 ? 3 : 2, s = 400 / k;
-      const pic = scene(n + g.seed, Object.keys(ANIMALS)[(n + g.seed) % 10]);
+      const k = [2, n > 1 ? 3 : 2, n > 1 ? 4 : 3][g.level - 1], s = 400 / k;
+      const pic = scene(n + g.seed, Object.keys(ANIMALS)[(n + g.seed) % Object.keys(ANIMALS).length]);
       g.ask('Maak de puzzel!');
       g.stage.classList.add('puzzle');
       g.stage.style.setProperty('--k', k);
@@ -189,34 +227,10 @@ const GAMES = [
       // Klein: alle ballonnen mogen. Groot: alleen de gevraagde kleur.
       const want = g.big ? pick(Object.keys(COLORS), 1)[0] : null, goal = 4 + n;
       g.ask(want ? `Prik de ${COLOR_ADJ[want]} ballonnen!` : 'Prik alle ballonnen!');
-      g.stage.classList.add('sky');
-      const count = document.createElement('div');
-      count.className = 'count';
-      count.innerHTML = `<i style="--c:${want ? COLORS[want] : '#fff'}"></i>`.repeat(goal);
-      g.stage.append(count);
-      let hits = 0, lane = 0;
-      const spawn = () => {
-        if (hits >= goal) return;
-        g.later(spawn, 850);
-        if (g.stage.querySelectorAll('.balloon').length > 9) return;
+      catchGame(g, goal, want ? COLORS[want] : '#fff', () => {
         const c = want && Math.random() < .5 ? want : pick(Object.keys(COLORS), 1)[0];
-        const b = button('balloon', balloon(COLORS[c]), `${COLOR_ADJ[c]} ballon`);
-        lane = (lane + 1 + rnd(3)) % 5;
-        b.style.setProperty('--x', lane / 4);
-        b.style.setProperty('--t', 7 + rnd(4) + 's');
-        b.addEventListener('animationend', e => { if (e.target === b) b.remove(); });
-        const hit = () => {
-          if (b.disabled || hits >= goal) return;
-          if (want && c !== want) { sound.oops(); shake(b.firstChild); return; }
-          b.disabled = true; sound.pop(); g.confetti(b, 8, COLORS[c]); b.remove();
-          count.children[hits++].className = 'on';
-          if (hits === goal) g.win(); else if (!want) sound.say(String(hits));
-        };
-        b.addEventListener('pointerdown', hit);
-        b.addEventListener('click', hit);
-        g.stage.append(b);
-      };
-      spawn();
+        return { art: balloon(COLORS[c]), label: `${COLOR_ADJ[c]} ballon`, color: COLORS[c], ok: !want || c === want, tall: 1.64 };
+      }, !want);
     },
   },
   {
@@ -276,35 +290,60 @@ const GAMES = [
       g.stage.classList.add('drawing');
       const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
       canvas.setAttribute('aria-label', 'Tekenvel'); canvas.setAttribute('role', 'img');
-      let color = COLORS.blauw, lines = [];
-      const live = new Map();
+      // Een regel is een streep { c, w, p } of een stempel { s, p }.
+      let color = COLORS.blauw, width = 1, stamp = null, lines = [];
+      const live = new Map(), stamps = {};
+      const STAMPS = { hart: shape('hart', '#ff4f6d'), ster: shape('ster', COLORS.geel), bloem: THINGS.bloem[2], kat: animal('kat'), vis: THINGS.vis[2] };
+      for (const [k, a] of Object.entries(STAMPS)) {
+        stamps[k] = new Image();
+        stamps[k].onload = () => redraw();
+        stamps[k].src = 'data:image/svg+xml,' + encodeURIComponent(a.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"'));
+      }
       const stroke = (l, from) => {
-        const w = canvas.width, h = canvas.height, p = l.p;
-        ctx.strokeStyle = l.c; ctx.lineWidth = Math.min(w, h) * .035; ctx.lineCap = ctx.lineJoin = 'round';
-        ctx.beginPath(); ctx.moveTo(p[from][0] * w, p[from][1] * h);
-        for (let i = from; i < p.length; i++) ctx.lineTo(p[i][0] * w, p[i][1] * h);
-        ctx.stroke();
+        const w = canvas.width, h = canvas.height, m = Math.min(w, h), p = l.p;
+        if (l.s) { const z = m * .2 * l.w; if (stamps[l.s].complete) ctx.drawImage(stamps[l.s], p[0][0] * w - z / 2, p[0][1] * h - z / 2, z, z); return; }
+        ctx.lineWidth = m * .035 * l.w; ctx.lineCap = ctx.lineJoin = 'round';
+        if (l.c !== 'regenboog') {
+          ctx.strokeStyle = l.c; ctx.beginPath(); ctx.moveTo(p[from][0] * w, p[from][1] * h);
+          for (let i = from; i < p.length; i++) ctx.lineTo(p[i][0] * w, p[i][1] * h);
+          ctx.stroke(); return;
+        }
+        for (let i = from; i < p.length; i++) {
+          const a = p[Math.max(0, i - 1)];
+          ctx.strokeStyle = `hsl(${i * 9 % 360} 90% 55%)`; ctx.beginPath(); ctx.moveTo(a[0] * w, a[1] * h); ctx.lineTo(p[i][0] * w, p[i][1] * h); ctx.stroke();
+        }
       };
       const redraw = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); lines.forEach(l => stroke(l, 0)); };
       const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       canvas.addEventListener('pointerdown', e => {
         canvas.setPointerCapture(e.pointerId);
-        const l = { c: color, p: [at(e)] }; live.set(e.pointerId, l); lines.push(l); stroke(l, 0);
+        const l = stamp ? { s: stamp, w: width, p: [at(e)] } : { c: color, w: width, p: [at(e)] };
+        if (stamp) sound.pop(); else live.set(e.pointerId, l);
+        lines.push(l); stroke(l, 0);
       });
       canvas.addEventListener('pointermove', e => { const l = live.get(e.pointerId); if (l) { l.p.push(at(e)); stroke(l, l.p.length - 2); } });
       for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => live.delete(e.pointerId));
 
-      const pens = [...Object.entries(COLORS), ['zwart', INK]].map(([name, c]) => {
-        const b = button('pen', '', capital(name));
-        b.style.setProperty('--c', c);
+      const choose = b => { [...pens, ...marks].forEach(p => { p.ariaPressed = p === b; }); sound.tap(); };
+      const pens = [...Object.entries(COLORS), ['roze', '#ff6fae'], ['bruin', '#8a5230'], ['zwart', INK], ['regenboog', 'regenboog'], ['gum', '#ffffff']].map(([name, c]) => {
+        const b = button('pen ' + name, '', capital(name));
+        if (name !== 'regenboog') b.style.setProperty('--c', c);
         b.ariaPressed = c === color;
-        b.addEventListener('click', () => { color = c; pens.forEach(p => { p.ariaPressed = p === b; }); sound.tap(); sound.say(name); });
+        b.addEventListener('click', () => { color = c; stamp = null; choose(b); sound.say(name); });
         return b;
       });
-      const undo = button('tool', icon('undo'), 'Laatste streep weg'), wipe = button('tool', icon('trash'), 'Nieuw vel');
+      const marks = Object.keys(STAMPS).map(k => {
+        const b = button('pen stamp', STAMPS[k], 'Stempel ' + k);
+        b.ariaPressed = false;
+        b.addEventListener('click', () => { stamp = k; choose(b); sound.say(k); });
+        return b;
+      });
+      const size = button('tool size', '<i></i>', 'Dikte van de kwast'), undo = button('tool', icon('undo'), 'Laatste streep weg'), wipe = button('tool', icon('trash'), 'Nieuw vel');
+      size.style.setProperty('--d', .5);
+      size.addEventListener('click', () => { width = { 1: 2, 2: .45, .45: 1 }[width]; size.style.setProperty('--d', { 1: .5, 2: .85, .45: .25 }[width]); sound.tap(); });
       undo.addEventListener('click', () => { lines.pop(); redraw(); sound.tap(); });
       wipe.addEventListener('click', () => { lines = []; redraw(); sound.pop(); });
-      g.stage.append(canvas, row('pens', [...pens, undo, wipe]));
+      g.stage.append(canvas, row('pens', [...pens, ...marks, size, undo, wipe]));
       const ro = new ResizeObserver(() => {
         const d = Math.min(devicePixelRatio || 1, 2);
         canvas.width = canvas.clientWidth * d; canvas.height = canvas.clientHeight * d; redraw();
