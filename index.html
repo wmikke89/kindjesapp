@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Spelen met Moppie</title>
-<meta name="claude:search" content="Nederlandse leerspelletjes voor peuters en kleuters, in de stijl van Bimi Boo. Kinderen slepen vormen, puzzelen, tekenen, kleuren, maken muziek, leren tellen en letters, verzorgen het figuurtje Moppie en plakken verdiende stickers. Met een profiel per kind, seizoensspelletjes en instelbare speeltijd. Vrolijke getekende wereld met grote knoppen.">
+<meta name="claude:search" content="Nederlandse leerspelletjes voor peuters en kleuters, in de stijl van Bimi Boo. Kinderen slepen vormen, puzzelen, tekenen, kleuren, maken muziek, leren tellen en letters, bakken taart, lossen doolhoven op, luisteren naar verhaaltjes en sparen stickers met het figuurtje Moppie. Met een profiel per kind, seizoensspelletjes en instelbare speeltijd. Vrolijke getekende wereld met grote knoppen.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Achttien leerspelletjes voor peuters en kleuters. Zonder reclame, ook zonder internet.">
+<meta name="description" content="Zesentwintig leerspelletjes voor peuters en kleuters. Zonder reclame, ook zonder internet.">
 <meta name="theme-color" content="#7fd3fb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Moppie">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body>
 
@@ -62,6 +62,12 @@
   <ul id="book"></ul>
 </main>
 
+<main id="galerij" hidden>
+  <header><a class="round" href="#" aria-label="Terug naar het begin" data-icon="home"></a><h2>Mijn tekeningen</h2><a class="round" id="newdrawing" href="#tekenen" aria-label="Nieuwe tekening" data-icon="brush"></a></header>
+  <p id="nopictures">Nog geen tekeningen. Tik op de kwast om te beginnen!</p>
+  <div id="pictures"></div>
+</main>
+
 <main id="wie" hidden>
   <h2>Wie speelt er?</h2>
   <div id="kidlist"></div>
@@ -98,6 +104,10 @@
       <label><input type="radio" name="level" id="level-2" value="2"><b>3 tot 5</b>Meer stukjes, tellen tot 10</label>
       <label><input type="radio" name="level" id="level-3" value="3"><b>5 en ouder</b>Puzzels van 16 stukjes</label>
     </div></fieldset>
+    <details><summary>Spelletjes kiezen <span id="gamecount"></span></summary>
+      <div class="two"><button class="wide" id="fit" type="button">Kies passend bij het niveau</button><button class="wide" id="showall" type="button">Alles laten zien</button></div>
+      <div id="gamelist"></div>
+    </details>
     <div class="two"><button class="wide" id="reset" type="button"></button><button class="wide" id="remove" type="button"></button></div>
     <h3>App</h3>
     <label class="switch">Speeltijd per dag<select id="set-limit"><option value="0">Geen limiet</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option><option value="30">30 minuten</option><option value="45">45 minuten</option><option value="60">1 uur</option></select></label>
@@ -108,11 +118,14 @@
   </div>
 </dialog>
 
-<script src="js/settings.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/sound.js?v=2"></script>
-<script src="js/games.js?v=2"></script>
-<script src="js/more.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/settings.js?v=3"></script>
+<script src="js/art.js?v=3"></script>
+<script src="js/sound.js?v=3"></script>
+<script src="js/games.js?v=3"></script>
+<script src="js/more.js?v=3"></script>
+<script src="js/draw.js?v=3"></script>
+<script src="js/stories.js?v=3"></script>
+<script src="js/extra.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

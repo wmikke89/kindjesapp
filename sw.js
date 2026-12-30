@@ -1,7 +1,7 @@
 // Eerst het netwerk (zodat updates meteen binnenkomen), anders de bewaarde kopie.
 // Verhoog bij een nieuwe versie dit nummer en ?v= in index.html.
-const CACHE = 'moppie-2';
-const FILES = ['./', 'css/app.css', 'fonts/baloo2.woff2', 'js/settings.js', 'js/art.js', 'js/sound.js', 'js/games.js', 'js/more.js', 'js/app.js',
+const CACHE = 'moppie-3';
+const FILES = ['./', 'css/app.css', 'fonts/baloo2.woff2', 'js/settings.js', 'js/art.js', 'js/sound.js', 'js/games.js', 'js/more.js', 'js/draw.js', 'js/stories.js', 'js/extra.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const plain = r => { const u = new URL(r.url); u.search = u.hash = ''; return u.href; };
 

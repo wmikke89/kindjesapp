@@ -12,16 +12,17 @@ const row = (cls, items) => { const d = document.createElement('div'); d.classNa
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 
 // Slepen: elk stuk hoort bij het doel met dezelfde key.
-// Een doel met data-any neemt alles aan en raakt niet vol. Stukken die nergens horen mogen blijven liggen.
+// Een doel met data-any neemt alles aan en raakt niet vol; data-many raakt niet vol maar let wel op de key.
+// loose: kijk eerst of er een passend doel vlakbij is (voor doelen die over elkaar liggen). Stukken die nergens horen mogen blijven liggen.
 // Tikken op een stuk en daarna op een doel werkt ook (en zo ook het toetsenbord).
-function dragGame(g, pieces, targets, onPlace) {
-  const any = targets.some(t => t.dataset.any);
+function dragGame(g, pieces, targets, onPlace, loose) {
+  const any = targets.some(t => t.dataset.any || t.dataset.many);
   let chosen = null, left = any ? pieces.length : targets.length;
   const choose = p => { chosen?.classList.remove('chosen'); chosen = p; p?.classList.add('chosen'); };
 
   const drop = (p, t) => {
     if (t.dataset.full || !t.dataset.any && t.dataset.key !== p.dataset.key) { sound.oops(); shake(p); return; }
-    if (!t.dataset.any) {
+    if (!t.dataset.any && !t.dataset.many) {
       t.dataset.full = 1;
       t.classList.add('full');
       t.insertAdjacentHTML('beforeend', `<span class="placed">${p.innerHTML}</span>`);
@@ -30,7 +31,7 @@ function dragGame(g, pieces, targets, onPlace) {
     p.disabled = true;
     if (chosen === p) choose(null);
     sound.good();
-    onPlace?.(p.dataset.key);
+    onPlace?.(p.dataset.key, p, t);
     if (!--left) g.win();
   };
 
@@ -38,7 +39,8 @@ function dragGame(g, pieces, targets, onPlace) {
   const nearest = p => {
     const [x, y, s] = centre(p);
     let best = null, min = Infinity;
-    for (const t of targets) {
+    const fit = loose && targets.filter(t => !t.dataset.full && t.dataset.key === p.dataset.key && Math.hypot(x - centre(t)[0], y - centre(t)[1]) < Math.max(s * .5, 45));
+    for (const t of fit?.length ? fit : targets) {
       if (t.dataset.full) continue;
       const [tx, ty, ts] = centre(t), d = Math.hypot(x - tx, y - ty);
       if (d < min && d < Math.max(s, ts) * .75) { min = d; best = t; }
@@ -88,6 +90,20 @@ function matchGame(g, items, onPlace) {
   g.stage.append(row('row', targets), row('row', pieces));
   dragGame(g, pieces, targets, onPlace);
 }
+// Puzzel van k bij k stukjes; pic is SVG van 400x400.
+function puzzleBoard(g, pic, k) {
+  const s = 400 / k, cells = [...Array(k * k).keys()];
+  g.stage.classList.add('puzzle');
+  g.stage.style.setProperty('--k', k);
+  const make = (cls, i, html, label) => { const b = button(cls, html, label); b.dataset.key = i; return b; };
+  const targets = cells.map(i => make('target', i, '', 'Plek ' + (i + 1)));
+  const pieces = shuffle(cells).map(i => make('piece', i, svg(pic, `${i % k * s} ${Math.floor(i / k) * s} ${s} ${s}`), 'Puzzelstuk ' + (i + 1)));
+  const board = row('board', targets);
+  board.insertAdjacentHTML('afterbegin', svg(pic, '0 0 400 400', 'guide'));
+  g.stage.append(board, row('tray', pieces));
+  dragGame(g, pieces, targets);
+}
+
 // Dingen die langskomen (omhoog of omlaag) en die je moet aantikken.
 function catchGame(g, goal, dots, next, countAloud, down) {
   g.stage.classList.add('sky');
@@ -174,19 +190,8 @@ const GAMES = [
     id: 'puzzel', name: 'Puzzel', bg: '#7fdcc0',
     art: () => svg('<path d="M10 24q0-8 8-8h20q-6-14 8-14t8 14h20q8 0 8 8v18q16-6 16 8t-16 8v24q0 8-8 8H18q-8 0-8-8z" fill="#ff8a1f"/>' + eyes(48, 12, 5.5).replace(/cx="([\d.]+)"/g, (_, x) => `cx="${x - 4}"`) + smile(46, 60)),
     round(g, n) {
-      const k = [2, n > 1 ? 3 : 2, n > 1 ? 4 : 3][g.level - 1], s = 400 / k;
-      const pic = scene(n + g.seed, Object.keys(ANIMALS)[(n + g.seed) % Object.keys(ANIMALS).length]);
       g.ask('Maak de puzzel!');
-      g.stage.classList.add('puzzle');
-      g.stage.style.setProperty('--k', k);
-      const cells = [...Array(k * k).keys()];
-      const make = (cls, i, html, label) => { const b = button(cls, html, label); b.dataset.key = i; return b; };
-      const targets = cells.map(i => make('target', i, '', 'Plek ' + (i + 1)));
-      const pieces = shuffle(cells).map(i => make('piece', i, svg(pic, `${i % k * s} ${Math.floor(i / k) * s} ${s} ${s}`), 'Puzzelstuk ' + (i + 1)));
-      const board = row('board', targets);
-      board.insertAdjacentHTML('afterbegin', svg(pic, '0 0 400 400', 'guide'));
-      g.stage.append(board, row('tray', pieces));
-      dragGame(g, pieces, targets);
+      puzzleBoard(g, scene(n + g.seed, Object.keys(ANIMALS)[(n + g.seed) % Object.keys(ANIMALS).length]), [2, n > 1 ? 3 : 2, n > 1 ? 4 : 3][g.level - 1]);
     },
   },
   {
@@ -285,71 +290,6 @@ const GAMES = [
   {
     id: 'tekenen', name: 'Tekenen', bg: '#f7a8e0', free: true,
     art: () => svg('<path d="M8 84C26 60 40 98 58 78" fill="none" stroke="#2f7df6" stroke-width="10" stroke-linecap="round"/><g transform="rotate(38 60 40)"><path d="M48 2h24v56l-12 20-12-20z" fill="#ffcb1f"/><path d="M60 2h12v56H60z" fill="#ff9d1f"/><path d="M48 58h24L60 78z" fill="#ffe2bd"/><path d="m56 71 8 0-4 7z" fill="#2b2a4c"/><path d="M48 2h24v10H48z" fill="#ff6fae"/></g>'),
-    round(g) {
-      g.ask('Teken maar wat moois!');
-      g.stage.classList.add('drawing');
-      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-      canvas.setAttribute('aria-label', 'Tekenvel'); canvas.setAttribute('role', 'img');
-      // Een regel is een streep { c, w, p } of een stempel { s, p }.
-      let color = COLORS.blauw, width = 1, stamp = null, lines = [];
-      const live = new Map(), stamps = {};
-      const STAMPS = { hart: shape('hart', '#ff4f6d'), ster: shape('ster', COLORS.geel), bloem: THINGS.bloem[2], kat: animal('kat'), vis: THINGS.vis[2] };
-      for (const [k, a] of Object.entries(STAMPS)) {
-        stamps[k] = new Image();
-        stamps[k].onload = () => redraw();
-        stamps[k].src = 'data:image/svg+xml,' + encodeURIComponent(a.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"'));
-      }
-      const stroke = (l, from) => {
-        const w = canvas.width, h = canvas.height, m = Math.min(w, h), p = l.p;
-        if (l.s) { const z = m * .2 * l.w; if (stamps[l.s].complete) ctx.drawImage(stamps[l.s], p[0][0] * w - z / 2, p[0][1] * h - z / 2, z, z); return; }
-        ctx.lineWidth = m * .035 * l.w; ctx.lineCap = ctx.lineJoin = 'round';
-        if (l.c !== 'regenboog') {
-          ctx.strokeStyle = l.c; ctx.beginPath(); ctx.moveTo(p[from][0] * w, p[from][1] * h);
-          for (let i = from; i < p.length; i++) ctx.lineTo(p[i][0] * w, p[i][1] * h);
-          ctx.stroke(); return;
-        }
-        for (let i = from; i < p.length; i++) {
-          const a = p[Math.max(0, i - 1)];
-          ctx.strokeStyle = `hsl(${i * 9 % 360} 90% 55%)`; ctx.beginPath(); ctx.moveTo(a[0] * w, a[1] * h); ctx.lineTo(p[i][0] * w, p[i][1] * h); ctx.stroke();
-        }
-      };
-      const redraw = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); lines.forEach(l => stroke(l, 0)); };
-      const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-      canvas.addEventListener('pointerdown', e => {
-        canvas.setPointerCapture(e.pointerId);
-        const l = stamp ? { s: stamp, w: width, p: [at(e)] } : { c: color, w: width, p: [at(e)] };
-        if (stamp) sound.pop(); else live.set(e.pointerId, l);
-        lines.push(l); stroke(l, 0);
-      });
-      canvas.addEventListener('pointermove', e => { const l = live.get(e.pointerId); if (l) { l.p.push(at(e)); stroke(l, l.p.length - 2); } });
-      for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => live.delete(e.pointerId));
-
-      const choose = b => { [...pens, ...marks].forEach(p => { p.ariaPressed = p === b; }); sound.tap(); };
-      const pens = [...Object.entries(COLORS), ['roze', '#ff6fae'], ['bruin', '#8a5230'], ['zwart', INK], ['regenboog', 'regenboog'], ['gum', '#ffffff']].map(([name, c]) => {
-        const b = button('pen ' + name, '', capital(name));
-        if (name !== 'regenboog') b.style.setProperty('--c', c);
-        b.ariaPressed = c === color;
-        b.addEventListener('click', () => { color = c; stamp = null; choose(b); sound.say(name); });
-        return b;
-      });
-      const marks = Object.keys(STAMPS).map(k => {
-        const b = button('pen stamp', STAMPS[k], 'Stempel ' + k);
-        b.ariaPressed = false;
-        b.addEventListener('click', () => { stamp = k; choose(b); sound.say(k); });
-        return b;
-      });
-      const size = button('tool size', '<i></i>', 'Dikte van de kwast'), undo = button('tool', icon('undo'), 'Laatste streep weg'), wipe = button('tool', icon('trash'), 'Nieuw vel');
-      size.style.setProperty('--d', .5);
-      size.addEventListener('click', () => { width = { 1: 2, 2: .45, .45: 1 }[width]; size.style.setProperty('--d', { 1: .5, 2: .85, .45: .25 }[width]); sound.tap(); });
-      undo.addEventListener('click', () => { lines.pop(); redraw(); sound.tap(); });
-      wipe.addEventListener('click', () => { lines = []; redraw(); sound.pop(); });
-      g.stage.append(canvas, row('pens', [...pens, ...marks, size, undo, wipe]));
-      const ro = new ResizeObserver(() => {
-        const d = Math.min(devicePixelRatio || 1, 2);
-        canvas.width = canvas.clientWidth * d; canvas.height = canvas.clientHeight * d; redraw();
-      });
-      ro.observe(canvas);
-      g.onLeave = () => ro.disconnect();
-    },
+    round: g => drawRound(g),
   },
 ];

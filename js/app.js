@@ -5,6 +5,7 @@ const STICKERS = [
   ...Object.keys(SHAPES).map((s, i) => ['vorm-' + s, shape(s, Object.values(COLORS)[i % 6])]),
   ['auto', car(COLORS.rood)], ['appel', THINGS.appel[2]], ['vis', THINGS.vis[2]], ['bloem', THINGS.bloem[2]],
   ['trein', loco()], ['vlinder', butterfly('#ff6fae')], ['ballon', balloon('#ef4444')],
+  ['raket', ROCKET], ['taart', PIE], ['huis', HOUSE], ['kaas', CHEESE], ['banaan', FOOD[1][1]()], ['wortel', FOOD[2][1]()],
 ];
 
 let game = null; // het spel dat nu loopt
@@ -46,7 +47,7 @@ function startGame(def) {
         sound.win(); confetti($('#cheer'), 24);
         if (!spoken) sound.say(kid.name && Math.random() < .4 ? `${praise.replace('!', '')}, ${kid.name}!` : praise);
       }, spoken ? 1300 : 500);
-      g.later(() => { $('#cheer').hidden = true; n + 1 < rounds ? play(n + 1) : party(def, rounds); }, spoken ? 3000 : 2300);
+      g.later(() => { $('#cheer').hidden = true; n + 1 < rounds ? play(n + 1) : party(def, rounds, g); }, spoken ? 3000 : 2300);
     },
   };
   let n = 0;
@@ -65,18 +66,23 @@ function startGame(def) {
   play(0);
 }
 
-function party(def, rounds) {
+function party(def, rounds, g) {
   const fresh = STICKERS.filter(([id]) => !kid.stickers.includes(id));
   const [id, art] = (fresh.length ? fresh : STICKERS)[rnd(fresh.length || STICKERS.length)];
   if (fresh.length) kid.stickers.push(id);
   kid.wins++;
   const gift = WEAR.find(w => w.need === kid.wins);
+  if (g.friend) { // samen gespeeld: het andere kind krijgt er ook een
+    const more = STICKERS.filter(([s]) => !g.friend.stickers.includes(s));
+    if (more.length) g.friend.stickers.push(more[rnd(more.length)][0]);
+    g.friend.wins++;
+  }
   save();
   $('#game').style.setProperty('--bg', def.bg);
   $('#game').classList.toggle('night', !!def.night);
   $('#dots').innerHTML = '<i class="on"></i>'.repeat(rounds);
   $('#prize').innerHTML = art;
-  $('#prizetext').textContent = fresh.length ? 'Je krijgt een sticker!' : 'Je hebt alle stickers!';
+  $('#prizetext').textContent = g.friend ? 'Jullie krijgen allebei een sticker!' : fresh.length ? 'Je krijgt een sticker!' : 'Je hebt alle stickers!';
   $('#gift').hidden = !gift;
   if (gift) { $('#giftart').innerHTML = svg((gift.back || '') + gift.art, gift.id === 'cape' ? '-10 100 220 130' : WEARBOX[gift.slot]); $('#gifttext').textContent = `En ${gift.name} voor Moppie!`; }
   $('#party').hidden = false;
@@ -90,6 +96,9 @@ function party(def, rounds) {
 /* Tekenen van de schermen */
 const drawMoppies = () => { for (const el of document.querySelectorAll('[data-moppie]')) el.innerHTML = moppie({ wear: kid.wear, asleep: el.dataset.moppie === 'asleep' }); };
 
+const allGames = () => [feastGame(), ...GAMES];
+const shownGames = () => { const l = allGames().filter(g => !kid.hidden.includes(g.id)); return l.length ? l : allGames(); };
+
 function drawHome() {
   const s = season();
   $('#home').dataset.season = s;
@@ -98,7 +107,7 @@ function drawHome() {
   $('#who').innerHTML = animal(kid.face);
   $('#who').ariaLabel = 'Wie speelt er? Nu: ' + (kid.name || 'speler');
   $('#who').hidden = settings.kids.length < 2;
-  $('#tiles').innerHTML = [feastGame(), ...GAMES].map(g => `<li><a href="#${g.id}" class="${g.night ? 'night' : ''}" style="--bg:${g.bg}">${g.art()}<span>${g.name}</span></a></li>`).join('');
+  $('#tiles').innerHTML = shownGames().map(g => `<li><a href="#${g.id}" class="${g.night ? 'night' : ''}" style="--bg:${g.bg}">${g.art()}<span>${g.name}</span></a></li>`).join('');
   const put = (art, list) => list.map(([x, y, z]) => `<svg x="${x}" y="${y}" width="${z}" height="${z}" viewBox="0 0 100 100">${art.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
   const air = [[60, 90, 44], [400, 30, 40], [240, 200, 36], [700, 40, 38], [1060, 110, 46], [450, 250, 34], [1130, 330, 38], [30, 340, 38]], land = [[60, 600, 60], [250, 700, 54], [610, 690, 60], [930, 620, 54], [1090, 700, 60]];
   $('#deco').innerHTML = {
@@ -133,12 +142,13 @@ function drawKids() {
 }
 
 function route(quiet) {
-  const id = location.hash.slice(1), def = id === 'feest' ? feastGame() : GAMES.find(g => g.id === id);
+  const id = location.hash.slice(1), def = id === 'feest' ? feastGame() : id === 'eigenpuzzel' && ownPuzzle ? OWN : GAMES.find(g => g.id === id);
   if (quiet !== true || def) leave();
-  const view = !chosen || id === 'wie' ? 'wie' : def ? 'game' : id === 'stickers' ? 'stickers' : 'home';
-  for (const v of ['home', 'game', 'stickers', 'wie']) $('#' + v).hidden = v !== view;
+  const view = !chosen || id === 'wie' ? 'wie' : def ? 'game' : id === 'stickers' || id === 'galerij' ? id : 'home';
+  for (const v of ['home', 'game', 'stickers', 'galerij', 'wie']) $('#' + v).hidden = v !== view;
   if (view === 'home') drawHome();
   if (view === 'stickers') drawStickers();
+  if (view === 'galerij') drawGallery();
   if (view === 'wie') { drawKids(); if (id === 'wie') sound.say('Wie gaat er spelen?'); }
   scrollTo(0, 0);
   if (view === 'game') startGame(def);
@@ -207,10 +217,24 @@ function drawEditor() {
     return b;
   }));
   for (const r of document.querySelectorAll('[name=level]')) r.checked = +r.value === edit.level;
+  $('#gamelist').replaceChildren(...allGames().map(g => {
+    const b = button('gametoggle', `${g.art()}<span>${g.name}</span>`, g.name), on = !edit.hidden.includes(g.id);
+    b.ariaPressed = on;
+    b.addEventListener('click', () => {
+      if (!edit.hidden.includes(g.id)) edit.hidden.push(g.id); else edit.hidden = edit.hidden.filter(x => x !== g.id);
+      if (edit.hidden.length >= allGames().length) edit.hidden.pop(); // minstens één spel blijft over
+      save(); b.ariaPressed = !edit.hidden.includes(g.id); countGames();
+    });
+    return b;
+  }));
+  countGames();
   $('#reset').textContent = 'Stickers en kleren wissen';
   $('#remove').textContent = 'Kind verwijderen';
   $('#remove').hidden = settings.kids.length < 2;
 }
+const countGames = () => { $('#gamecount').textContent = `${allGames().length - edit.hidden.length} van de ${allGames().length}`; };
+$('#fit').addEventListener('click', () => { edit.hidden = Object.keys(FITS).filter(id => !FITS[id].includes(edit.level)); save(); drawEditor(); });
+$('#showall').addEventListener('click', () => { edit.hidden = []; save(); drawEditor(); });
 $('#kidname').addEventListener('input', e => { edit.name = e.target.value.trim(); save(); const t = $('#kidtabs [aria-pressed=true] span'); t.textContent = edit.name || 'Speler'; });
 $('#kidname').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 for (const r of document.querySelectorAll('[name=level]')) r.addEventListener('change', () => { edit.level = +r.value; save(); });
@@ -218,6 +242,7 @@ let sure = '';
 const twice = (id, act) => $(id).addEventListener('click', () => { if (sure === id) { act(); save(); drawEditor(); } else { drawEditor(); sure = id; $(id).textContent = 'Zeker weten? Tik nog eens'; } });
 twice('#reset', () => Object.assign(edit, { stickers: [], wins: 0, wear: {}, scenes: {} }));
 twice('#remove', () => {
+  gallery.clear(edit);
   settings.kids = settings.kids.filter(k => k !== edit);
   if (kid === edit) kid = settings.kids[0];
   edit = kid;
@@ -248,6 +273,7 @@ $('#hello').addEventListener('click', e => {
 document.addEventListener('contextmenu', e => { if (e.target.closest('#game')) e.preventDefault(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.hush(); save(); } else checkTime(); });
 addEventListener('hashchange', route);
+save(); // zo houdt een nieuw profiel zijn eigen id
 drawMoppies();
 route();
 

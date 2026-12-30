@@ -1,5 +1,5 @@
 // Bewaard op dit apparaat; er gaat niets naar internet.
-const newKid = (o = {}) => ({ id: Math.random().toString(36).slice(2), name: '', face: 'kat', level: 1, stickers: [], wins: 0, wear: {}, scenes: {}, colored: {}, play: { day: '', sec: 0 }, ...o });
+const newKid = (o = {}) => ({ id: Math.random().toString(36).slice(2), name: '', face: 'kat', level: 1, stickers: [], wins: 0, wear: {}, scenes: {}, colored: {}, hidden: [], play: { day: '', sec: 0 }, ...o });
 
 const settings = { sound: true, voice: true, limit: 0, season: 'auto', kids: [], active: '' };
 try {

@@ -195,6 +195,15 @@ const SCENES = [
 const scene = (i, id) => SCENES[i % SCENES.length](`<g transform="translate(90 120) scale(2.3)">${ANIMALS[id].art}</g>`);
 
 const ICONS = {
+  mirror: '<path d="M50 6v88" stroke="currentColor" stroke-width="6" stroke-dasharray="10 8"/><path d="M40 22v56L6 78zM60 22v56l34 0z" fill="currentColor"/>',
+  page: '<path d="M18 6h42l24 24v58q0 6-6 6H18q-6 0-6-6V12q0-6 6-6z" fill="currentColor"/><path d="M48 40v36M30 58h36" stroke="#fff" stroke-width="9" stroke-linecap="round"/>',
+  frame: '<path fill-rule="evenodd" d="M8 12h84v76H8zM20 24v52h60V24z" fill="currentColor"/><path d="M22 74l20-28 14 16 9-10 13 22z" fill="currentColor"/><circle cx="64" cy="38" r="7" fill="currentColor"/>',
+  puzzle: '<path d="M10 24q0-8 8-8h20q-6-14 8-14t8 14h20q8 0 8 8v18q16-6 16 8t-16 8v24q0 8-8 8H18q-8 0-8-8z" fill="currentColor"/>',
+  back: '<path d="M66 14 28 50l38 36" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>',
+  check: '<path d="M16 54l24 24 46-54" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
+  rec: '<circle cx="50" cy="50" r="32" fill="#ef4444"/>',
+  stop: '<rect x="22" y="22" width="56" height="56" rx="8" fill="currentColor"/>',
+  play: '<path d="M26 12 86 50 26 88z" fill="currentColor"/>',
   brush: '<path d="M88 8q8 6 0 16L54 64 38 50 74 12q8-8 14-4z" fill="currentColor"/><path d="M34 54l16 14q0 26-42 24 14-8 12-22 2-14 14-16z" fill="currentColor"/>',
   next: '<path d="M34 14 72 50 34 86" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>',
   lock: '<path d="M30 46V32a20 20 0 0 1 40 0v14" fill="none" stroke="currentColor" stroke-width="10"/><rect x="18" y="44" width="64" height="46" rx="10" fill="currentColor"/>',

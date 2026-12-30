@@ -5,9 +5,18 @@ const circ = (x, y, r, s = r) => `M${x - r} ${y}a${r} ${s} 0 1 0 ${2 * r} 0a${r}
 
 /* ---------- muziek ---------- */
 const NOTES = [262, 294, 330, 349, 392, 440, 494, 523];
+// Noten van laag (0) naar hoog (7).
 const SONGS = [
-  ['Vader Jacob', [0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0]],
-  ['Altijd is Kortjakje ziek', [0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0]],
+  ['Vader Jacob', [0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0, 0, 4, 0, 0, 4, 0]],
+  ['Altijd is Kortjakje ziek', [0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0, 4, 4, 3, 3, 2, 2, 1, 4, 4, 3, 3, 2, 2, 1, 0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0]],
+  ['Jingle bells', [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0]],
+  ['Schaapje van Mary', [2, 1, 0, 1, 2, 2, 2, 1, 1, 1, 2, 4, 4, 2, 1, 0, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0]],
+  ['Roei je bootje', [0, 0, 0, 1, 2, 2, 1, 2, 3, 4, 7, 7, 7, 4, 4, 4, 2, 2, 2, 0, 0, 0, 4, 3, 2, 1, 0]],
+  ['London Bridge', [4, 5, 4, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 4, 5, 4, 3, 2, 3, 4, 1, 4, 2, 0]],
+  ['When the saints', [0, 2, 3, 4, 0, 2, 3, 4, 0, 2, 3, 4, 2, 0, 2, 1, 2, 2, 1, 0, 2, 4, 4, 3, 2, 3, 4, 2, 0, 1, 0]],
+  ['Eendjes uit Duitsland', [0, 1, 2, 3, 4, 4, 5, 5, 5, 5, 4, 5, 5, 5, 5, 4, 3, 3, 3, 3, 2, 2, 1, 1, 1, 1, 0]],
+  ['Au clair de la lune', [0, 0, 0, 1, 2, 1, 0, 2, 1, 1, 0, 0, 0, 0, 1, 2, 1, 0, 2, 1, 1, 0]],
+  ['Ode aan de vreugde', [2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 1, 1, 2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 1, 0, 0]],
 ];
 const drum = (c, i) => svg(i === 2
   ? `<path d="M50 40v56M30 96h40" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><ellipse cx="50" cy="38" rx="46" ry="13" fill="#e09a12"/><ellipse cx="50" cy="34" rx="46" ry="12" fill="#ffcb1f"/><circle cx="50" cy="29" r="6" fill="#e09a12"/>`
@@ -19,10 +28,13 @@ function musicRound(g) {
   const cols = ['#ef4444', '#ff8a1f', '#ffcb1f', '#35b45a', '#17a2a2', '#2f7df6', '#9350e0', '#ff5fa2'];
   let song = null, step = 0;
   const hint = () => bars.forEach((b, i) => b.classList.toggle('hint', !!song && song[1][step] === i));
-  const hitBar = i => {
-    sound.note(NOTES[i]);
+  // Opnemen: [tijd, wat] voor staven (0-7) en trommels/dieren (vanaf 8).
+  let tape = null, taping = 0;
+  const log = i => { if (taping) tape.push([Date.now() - taping, i]); };
+  const hitBar = (i, own = true) => {
+    sound.note(NOTES[i]); if (own) log(i);
     bars[i].classList.remove('hit'); void bars[i].offsetWidth; bars[i].classList.add('hit');
-    if (song && song[1][step] === i && ++step === song[1].length) {
+    if (own && song && song[1][step] === i && ++step === song[1].length) {
       g.confetti(bars[3], 40); song = null; songs.forEach(b => { b.ariaPressed = false; });
       g.later(() => sound.say('Wat mooi gespeeld!'), 700);
     }
@@ -44,11 +56,13 @@ function musicRound(g) {
   const stop = e => under.delete(e.pointerId);
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, stop);
   g.onLeave = () => { for (const t of ['pointerup', 'pointercancel']) document.removeEventListener(t, stop); };
+  const plays = [];
   const pad = (art, label, play) => {
     const b = button('pad', art, label);
-    const go = () => { play(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); };
-    b.addEventListener('pointerdown', go);
-    b.addEventListener('click', e => { if (!e.detail) go(); });
+    const no = plays.length + 8, go = own => { play(); if (own) log(no); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); };
+    plays.push(() => go(false));
+    b.addEventListener('pointerdown', () => go(true));
+    b.addEventListener('click', e => { if (!e.detail) go(true); });
     return b;
   };
   const pads = [
@@ -66,7 +80,22 @@ function musicRound(g) {
     });
     return b;
   });
-  g.stage.append(row('songs', songs), xylo, row('pads', pads));
+  const rec = button('song rec', '', ''), replay = button('song', `${icon('play')}<span>Luister</span>`, 'Luister naar je liedje');
+  const label = () => { const t = taping ? 'Stop' : 'Neem op'; rec.innerHTML = `${icon(taping ? 'stop' : 'rec')}<span>${t}</span>`; rec.ariaLabel = t; rec.ariaPressed = !!taping; };
+  label(); replay.hidden = true;
+  let playing = [];
+  const quiet = () => { playing.forEach(clearTimeout); playing = []; };
+  rec.addEventListener('click', () => {
+    quiet();
+    if (taping) { taping = 0; replay.hidden = !tape.length; } else { tape = []; taping = Date.now(); replay.hidden = true; }
+    label();
+  });
+  replay.addEventListener('click', () => {
+    quiet();
+    const first = tape[0][0];
+    for (const [t, i] of tape) { const h = setTimeout(() => (i < 8 ? hitBar(i, false) : plays[i - 8]()), t - first + 100); playing.push(h); g.timers.push(h); }
+  });
+  g.stage.append(row('songs', [rec, replay, ...songs]), xylo, row('pads', pads));
 }
 
 /* ---------- Moppie verzorgen ---------- */
@@ -345,7 +374,7 @@ const bauble = c => svg(`<rect x="42" y="4" width="16" height="16" rx="4" fill="
 const candy = svg('<path d="M34 92V36a18 18 0 0 1 36 0v8" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round"/><path d="M34 92V36a18 18 0 0 1 36 0v8" fill="none" stroke="#ef4444" stroke-width="17" stroke-dasharray="11 11"/>');
 
 // Tik op een sticker of sleep hem de prent in; daarna kun je hem verschuiven. Terug naar de rand = weg.
-function stickRound(g, ask, places, items, store) {
+function stickRound(g, ask, places, items, store, extra = []) {
   g.ask(ask);
   g.stage.classList.add('sticking');
   const names = Object.keys(places), arts = Object.fromEntries(items);
@@ -385,7 +414,7 @@ function stickRound(g, ask, places, items, store) {
   }
   const wipe = button('tool', icon('trash'), 'Alles weghalen');
   wipe.addEventListener('click', () => { store[at] = []; save(); draw(); sound.pop(); });
-  const tools = [wipe];
+  const tools = [wipe, ...extra];
   if (names.length > 1) {
     const next = button('tool next', icon('next'), 'Volgende prent');
     next.addEventListener('click', () => { at = names[(names.indexOf(at) + 1) % names.length]; draw(); sound.good(); sound.say(capital(at)); });
