@@ -12,7 +12,7 @@ Er is geen build-stap. Open `index.html`, of start een server om ook installeren
 
     python3 -m http.server 8000
 
-Zet de map op een https-adres (bijvoorbeeld GitHub Pages) en kies op telefoon of tablet "Zet op beginscherm".
+Zet de map op een https-adres (bijvoorbeeld GitHub Pages) en kies op telefoon of tablet "Zet op beginscherm". De app legt dit per toestel uit bij "Voor ouders", onder "Installeren als app" (niet zichtbaar als hij al geïnstalleerd is).
 
 ## Opbouw
 

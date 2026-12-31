@@ -192,8 +192,38 @@ function openGate(then) {
   if (!$('#parents').open) $('#parents').showModal();
 }
 
+/* Installeren: uitleg per toestel, met een knop als de browser dat kan. */
+const INSTALL = {
+  ios: ['iPhone of iPad', [['share', 'Open deze pagina in Safari en tik op de deelknop. Zie je die niet? Tik dan eerst op de drie puntjes.'], ['plus', 'Scrol naar beneden en kies "Zet op beginscherm".'], ['check', 'Tik op "Voeg toe". Moppie staat nu tussen je apps.']],
+    'De app begint met een leeg stickerboek: wat in Safari is gespaard, gaat niet mee. Installeer hem dus liefst voordat jullie gaan spelen.'],
+  android: ['Android', [['dots', 'Open deze pagina in Chrome en tik rechtsboven op de drie puntjes.'], ['plus', 'Kies "App installeren" of "Toevoegen aan startscherm".'], ['check', 'Tik op "Installeren". Moppie staat nu tussen je apps.']],
+    'Gebruik je een andere browser? Dan staat de keuze meestal ook in het menu.'],
+  computer: ['Computer', [['plus', 'Chrome of Edge: klik op het installeer-icoon rechts in de adresbalk.'], ['share', 'Safari op de Mac: kies in het menu Archief "Voeg toe aan Dock".'], ['check', 'Open Moppie daarna als gewone app.']], ''],
+};
+const installed = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement || navigator.standalone === true;
+let device = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'computer';
+let installPrompt = null;
+function drawInstall() {
+  $('#install').hidden = installed();
+  $('#installnow').hidden = !installPrompt;
+  $('#devices').replaceChildren(...Object.entries(INSTALL).map(([k, [name]]) => {
+    const b = button('', name, name); b.ariaPressed = k === device;
+    b.addEventListener('click', () => { device = k; drawInstall(); });
+    return b;
+  }));
+  $('#steps').innerHTML = INSTALL[device][1].map(([i, t]) => `<li><i>${icon(i)}</i><span>${t}</span></li>`).join('');
+  $('#installnote').textContent = INSTALL[device][2];
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; drawInstall(); });
+addEventListener('appinstalled', () => { installPrompt = null; $('#install').hidden = true; });
+$('#installnow').addEventListener('click', async () => {
+  const p = installPrompt; installPrompt = null;
+  try { await p.prompt(); } catch { /* dan met de stappen hieronder */ }
+  drawInstall();
+});
+
 let edit = kid; // het kind dat in de instellingen open staat
-function openSettings() { edit = kid; panel('settings'); drawEditor(); }
+function openSettings() { edit = kid; panel('settings'); drawInstall(); drawEditor(); }
 function drawEditor() {
   sure = '';
   $('#kidtabs').replaceChildren(...settings.kids.map(k => {

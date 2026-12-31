@@ -195,6 +195,9 @@ const SCENES = [
 const scene = (i, id) => SCENES[i % SCENES.length](`<g transform="translate(90 120) scale(2.3)">${ANIMALS[id].art}</g>`);
 
 const ICONS = {
+  share: '<path d="M34 40H20v50h60V40H66" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M50 64V12M32 28l18-18 18 18" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+  plus: '<rect x="12" y="12" width="76" height="76" rx="18" fill="none" stroke="currentColor" stroke-width="8"/><path d="M50 32v36M32 50h36" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>',
+  dots: '<g fill="currentColor"><circle cx="50" cy="18" r="9"/><circle cx="50" cy="50" r="9"/><circle cx="50" cy="82" r="9"/></g>',
   mirror: '<path d="M50 6v88" stroke="currentColor" stroke-width="6" stroke-dasharray="10 8"/><path d="M40 22v56L6 78zM60 22v56l34 0z" fill="currentColor"/>',
   page: '<path d="M18 6h42l24 24v58q0 6-6 6H18q-6 0-6-6V12q0-6 6-6z" fill="currentColor"/><path d="M48 40v36M30 58h36" stroke="#fff" stroke-width="9" stroke-linecap="round"/>',
   frame: '<path fill-rule="evenodd" d="M8 12h84v76H8zM20 24v52h60V24z" fill="currentColor"/><path d="M22 74l20-28 14 16 9-10 13 22z" fill="currentColor"/><circle cx="64" cy="38" r="7" fill="currentColor"/>',

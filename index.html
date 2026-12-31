@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body>
 
@@ -95,6 +95,13 @@
     <button class="wide" id="tosettings" type="button">Instellingen</button>
   </div>
   <div id="settings" hidden>
+    <details id="install"><summary>Installeren als app</summary>
+      <p>Moppie krijgt dan een eigen icoon, vult het hele scherm en werkt ook zonder internet.</p>
+      <button class="wide main" id="installnow" type="button" hidden>Nu installeren</button>
+      <div id="devices" role="group" aria-label="Kies je toestel"></div>
+      <ol id="steps"></ol>
+      <p class="note" id="installnote"></p>
+    </details>
     <h3>Kinderen</h3>
     <div id="kidtabs"></div>
     <label class="field">Naam<input id="kidname" type="text" maxlength="14" autocomplete="off" placeholder="Naam van je kind"></label>
@@ -118,14 +125,14 @@
   </div>
 </dialog>
 
-<script src="js/settings.js?v=3"></script>
-<script src="js/art.js?v=3"></script>
-<script src="js/sound.js?v=3"></script>
-<script src="js/games.js?v=3"></script>
-<script src="js/more.js?v=3"></script>
-<script src="js/draw.js?v=3"></script>
-<script src="js/stories.js?v=3"></script>
-<script src="js/extra.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/settings.js?v=4"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/sound.js?v=4"></script>
+<script src="js/games.js?v=4"></script>
+<script src="js/more.js?v=4"></script>
+<script src="js/draw.js?v=4"></script>
+<script src="js/stories.js?v=4"></script>
+<script src="js/extra.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>
